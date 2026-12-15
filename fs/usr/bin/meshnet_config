@@ -3,6 +3,9 @@
 # Set delimiter to comma
 IFS=','
 
+# As of NordVPN v6.2, post-quantum is on by default and can't run alongside Meshnet
+nordvpn set post-quantum off
+
 # Enable Meshnet, this creates the interface and connects
 nordvpn set meshnet on
 
