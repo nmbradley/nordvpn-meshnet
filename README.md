@@ -1,93 +1,116 @@
 # nordvpn-meshnet
 
-[![GitHub](https://img.shields.io/github/license/nmbradley/nordvpn-meshnet?style=for-the-badge)](https://github.com/nmbradley/nordvpn-meshnet/blob/master/LICENSE)
-![GitHub Workflow Status (with event)](https://img.shields.io/github/actions/workflow/status/nmbradley/nordvpn-meshnet/docker-image.yml?style=for-the-badge)
+[![License](https://img.shields.io/github/license/r-sf/nordvpn-meshnet?style=for-the-badge)](https://github.com/r-sf/nordvpn-meshnet/blob/master/LICENSE)
+![Build status](https://img.shields.io/github/actions/workflow/status/r-sf/nordvpn-meshnet/docker-image.yml?style=for-the-badge)
 
-This (Docker) container provides the official NordVPN client configured for Meshnet VPN usage. Easily deploy fully configurable Meshnet nodes that automatically join your Meshnet network. This project is not a supported/official container image by NordVPN and is in no way endorsed by the company NordVPN.
+> **This is a community project and is not affiliated with or supported by NordVPN.** It runs the official NordVPN client in a container and configures it to join Meshnet.
 
-This is a maintained fork of [MattsTechInfo/Meshnet](https://github.com/MattsTechInfo/Meshnet), which stopped receiving updates in 2024 and eventually could no longer log in. This fork removes the need for a human to remember to rebuild:
+## What is Meshnet?
 
-- **Weekly check-then-build**: CI checks NordVPN's apt repository every week and publishes a new image whenever NordVPN ships a new Linux client.
-- **Monthly rebuild**: the image is rebuilt monthly regardless, to pick up base image security patches.
-- **Login smoke test**: every image must log in to NordVPN and join Meshnet in CI before it is published. An image that cannot authenticate never reaches `:latest`.
-- Images are tagged with the NordVPN client version they contain (e.g. `5.2.0`) plus `latest`.
+Meshnet is a peer-to-peer VPN built into the NordVPN app. It connects your devices in a private network, making it possible to access devices remotely or route traffic through another Meshnet device. See [NordVPN's Meshnet documentation](https://meshnet.nordvpn.com/) for details.
 
+## Images and automated builds
+
+Images are published to the GitHub Container Registry:
+```text
+ghcr.io/r-sf/nordvpn-meshnet
 ```
-docker pull ghcr.io/nmbradley/nordvpn-meshnet:latest
+
+Each image is tagged with the NordVPN client version it contains (for example, `6.2.0`) and the `latest` tag.
+Images are built for both AMD64 and ARM64.
+| Schedule | What happens |
+|---|---|
+| Weekly | Check for a new NordVPN client release and publish an image when one is available. |
+| Monthly | Rebuild the image to pick up base-image security updates. |
+
+Images are checked before publishing:
+| Check | What it verifies |
+|---|---|
+| Image build | The container image builds successfully. |
+| Login smoke test | The client can log in and join Meshnet. |
+| Repeated login smoke test | The client can log in and rejoin Meshnet after logging out. |
+
+## Requirements
+- A NordVPN account. A free account can enable Meshnet.
+- The host must provide the required `iptables` libraries and kernel modules.
+- The container needs the `NET_ADMIN` and `NET_RAW` capabilities to create its tunnel interface.
+- A NordVPN access token to authenticate the client.
+
+The container makes outgoing connections and does not need ports published for typical Meshnet use. Other use cases may need additional network configuration.
+
+## Quick start
+Example configurations are available for [Docker Compose](https://github.com/r-sf/nordvpn-meshnet/tree/master/examples/docker-compose) and [Kubernetes](https://github.com/r-sf/nordvpn-meshnet/tree/master/examples/kubernetes). Choose a deployment method, download its example files, and configure them for your environment.
+
+### Docker Compose
+1. Download the [Compose file](https://raw.githubusercontent.com/r-sf/nordvpn-meshnet/master/examples/docker-compose/docker-compose.yml) and [environment file](https://raw.githubusercontent.com/r-sf/nordvpn-meshnet/master/examples/docker-compose/.env) to the same directory on your Docker host.
+2. Set `NORDVPN_TOKEN` or `NORDVPN_TOKENFILE` in the `.env`.
+3. Keep the `hostname` in `docker-compose.yml` different from `NORDVPN_NICKNAME`; NordVPN rejects a nickname that matches the container hostname.
+4. From the directory containing both files, start the container:
+   ```bash
+   docker compose up -d
+   ```
+
+The example persists `/var/lib/nordvpn` in a named volume. Keep this volume to retain the NordVPN device identity across container recreation; without it, the container can register as a new Meshnet peer.
+
+The example also includes Watchtower to update this container when a new image is published. Remove the Watchtower service if you prefer to update manually.
+
+### Kubernetes
+Download the [Deployment manifest](https://raw.githubusercontent.com/r-sf/nordvpn-meshnet/master/examples/kubernetes/meshnet-deployment.yaml) and [environment manifest](https://raw.githubusercontent.com/r-sf/nordvpn-meshnet/master/examples/kubernetes/meshnet-env.yaml) to the same directory. Configure `meshnet-env.yaml`, then apply both files from that directory:
+
+```bash
+kubectl apply -n <namespace> -f meshnet-env.yaml -f meshnet-deployment.yaml
 ```
 
-## General Meshnet information
-Meshnet is a free self hosted VPN network connecting multiple nodes together. Its functionality, provided with the NordVPN application, is available on most platforms, including Android/Google TV. The usecases are extensive, the most popular ones are to access local data/network through Meshnet while having remote clients or setting up an exit node to route all client traffic through a single location.
-Read more about Meshnet over here: https://meshnet.nordvpn.com/
+The sample uses a ConfigMap for simplicity. For a real deployment, store the access token in a Kubernetes Secret instead of committing it to a ConfigMap, and update the Deployment to load the token from that Secret.
 
-## Installation and configuration
-Deploying this container is quite easy as it does not require specific ports to function as a gateway node, initial traffic is outgoing. Other uses may require different configurations.
+Set a non-empty `hostname` in the Deployment, and make sure it differs from `NORDVPN_NICKNAME`. The supplied Deployment does not persist `/var/lib/nordvpn`; add a PersistentVolumeClaim and mount it there if the NordVPN device identity must survive pod replacement.
 
-### Preparations
-A (free) NordVPN account is required to enable Meshnet and use the services.
-This container requires an `Access token` to log on the NordVPN client. Follow the following steps to generate a new `Access token`:
-- Login to https://my.nordaccount.com/
-- Go to Services → NordVPN
-- Scroll down to "Access token"
-- Press the "Generate new token" button
-- Choose "Doesn't expire" unless you want to rotate the token yourself
+## Access token
+Generate an access token in your [Nord Account](https://my.nordaccount.com/):
 
-### iptables requirement
-The NordVPN client makes use of iptables to route and block traffic. The underlying host OS is required to have iptables libraries installed before this container can enable Meshnet. Next to the default iptables functionality, it also requires several iptables modules.
+1. Open **Services → NordVPN**.
+2. Find **Access token** and select **Generate new token**.
+3. Choose an expiration period. Select **Doesn't expire** only if you are prepared to manage and rotate the token yourself.
 
-### Environment variables
-A `.env` file is supplied with the `docker-compose.yml` file for configuration purposes, this file already contains quite some commentary. A `configMap` is supplied for Kubernetes deployments.
+Treat the token like a password. Do not commit a real token to source control. You can provide it directly with `NORDVPN_TOKEN` or mount a file and set `NORDVPN_TOKENFILE` to its path; when using a token file, its first line must contain the token.
 
-#### General config
-- `NORDVPN_TOKEN` - Supply your `Access token` to be able to login. If you want to use a file or secret instead, please leave this ENV blank or comment it out.
-- `NORDVPN_TOKENFILE` - Load the `Access token` from a file mounted in the container. Make sure nothing else but the token is inside. Please leave this blank if you are using `NORDVPN_TOKEN` or comment it out.
-- `NORDVPN_MESHNET_DEBUG` - Enable debug mode, anything non-empty will ENABLE. Use this if you need more verbose error logging for troubleshooting.
-- `NORDVPN_HEALTHCHECK_INTERVAL` - Set the interval to verify connectivity to the set URL, defaults to 300 (seconds).
-- `NORDVPN_HEALTHCHECK_URL` - An address to verify if connectivity is available. Choose something depending on what connectivity you want to verify, defaults to www.google.com. Please keep in mind, if the healthcheck fails the container will be killed.
-- `NORDVPN_NICKNAME`- Set a nickname for this device/instance on Meshnet, every peer will see and can use this nickname.
+## Configuration
+Set these variables in the Docker Compose `.env` file or Kubernetes environment configuration. Leave optional values empty to use the stated defaults.
 
-#### Meshnet Permissions
-Permissions are configured directly on the client. NordVPN currently ALLOWS all peers connected to Meshnet by default for Fileshare and Remote access services and DENIES Routing and Local network services.
+### General settings
+| Variable | Required | Default | Description |
+|---|---:|---|---|
+| `NORDVPN_TOKEN` | One token source is required | — | NordVPN access token. Use this or `NORDVPN_TOKENFILE`, not both. |
+| `NORDVPN_TOKENFILE` | One token source is required | — | Path to a mounted file containing the access token on its first line. Used only when `NORDVPN_TOKEN` is empty. |
+| `NORDVPN_MESHNET_DEBUG` | No | Disabled | Set to any non-empty value to enable more verbose NordVPN service logging. |
+| `NORDVPN_HEALTHCHECK_INTERVAL` | No | `300` seconds | How often to check connectivity to the health-check URL. |
+| `NORDVPN_HEALTHCHECK_URL` | No | `www.google.com` | URL used to check connectivity. Choose an address that matches the connectivity you want to verify. If the check fails, the container exits. |
+| `NORDVPN_NICKNAME` | No | NordVPN default | Nickname shown to Meshnet peers. It must differ from the container's `hostname`. |
 
-This container will run DENY configuration first, followed by ALLOW. ALLOW will overwrite the DENY! Entering a peer in both DENY and ALLOW will first DENY the peer and then overwrite it with an ALLOW.
+The client logs in and enables Meshnet at startup. As of NordVPN client 6.2, post-quantum encryption is enabled by default and cannot run alongside Meshnet, so this container turns it off.
 
-Peers must be entered with their FQDN/Name assigned by Meshnet, comma separated, example: `peer-atlas.nord,peer-fuji.nord`
+### Meshnet peer permissions
+Enter peer names or Meshnet FQDNs as a comma-separated list (for example, `peer-atlas.nord,peer-fuji.nord`). Leave a variable empty when it does not apply.
 
-- `NORDVPN_DENY_PEER_ROUTING` - Block peers from using this node as a router.
-- `NORDVPN_DENY_PEER_LOCAL` - Block peers from accessing the local network of this node.
-- `NORDVPN_DENY_PEER_FILESHARE` - Block peers from sharing files with this node.
-- `NORDVPN_DENY_PEER_REMOTE` - Block peers from remote access to this node.
+The container applies all `DENY` settings first, then all `ALLOW` settings. Therefore, an `ALLOW` entry overrides a `DENY` entry for the same peer and permission.
 
+| Variable | Effect |
+|---|---|
+| `NORDVPN_DENY_PEER_ROUTING` | Prevent listed peers from using this node as a router. |
+| `NORDVPN_DENY_PEER_LOCAL` | Prevent listed peers from accessing this node's local network. |
+| `NORDVPN_DENY_PEER_FILESHARE` | Prevent listed peers from sharing files with this node. |
+| `NORDVPN_DENY_PEER_REMOTE` | Prevent listed peers from remotely accessing this node. |
+| `NORDVPN_ALLOW_PEER_ROUTING` | Allow listed peers to use this node as a router. |
+| `NORDVPN_ALLOW_PEER_LOCAL` | Allow listed peers to access this node's local network. Routing permission is also required. |
+| `NORDVPN_ALLOW_PEER_FILESHARE` | Allow listed peers to share files with this node. |
+| `NORDVPN_ALLOW_PEER_REMOTE` | Allow listed peers to remotely access this node. |
 
-- `NORDVPN_ALLOW_PEER_ROUTING` - Allow peers to use this node as a router.
-- `NORDVPN_ALLOW_PEER_LOCAL` - Allow peers to access the local network of this node (ROUTING permissions required!).
-- `NORDVPN_ALLOW_PEER_FILESHARE` - Allow peers to share files with this node.
-- `NORDVPN_ALLOW_PEER_REMOTE` - Allow peers to use remote access on this node.
-
-### Deployment - docker-compose
-An example `docker-compose.yml` has been supplied to easily deploy the Meshnet node. Two pieces of configuration matter for keeping a stable identity on your Meshnet:
-
-- **Persist `/var/lib/nordvpn`** (the example uses a named volume). The NordVPN client stores its device identity there; without it, every container recreation registers a brand-new peer on your Meshnet and orphans the old one.
-- **`hostname` must be set, and must be different from `NORDVPN_NICKNAME`** — the client rejects a nickname equal to the machine's own hostname with "a domain with this name already exists".
-
-NordVPN and Meshnet functionality require permissions to create a tunnel interface within the container. The container will require both capabilities `NET_ADMIN` and `NET_RAW`.
-
-Make sure you have the `.env` file next to the `docker-compose.yml` and run `docker compose up -d` to start the container. The node/peer should show up in your Meshnet within a few seconds.
-
-The example compose file includes a [Watchtower](https://containrrr.dev/watchtower/) service that automatically pulls new images as they are published, so the node keeps working when NordVPN updates their client. It is scoped by label and will not touch other containers on the host. Remove the service if you prefer to update manually.
-
-### Deployment - Kubernetes
-Kubernetes examples are supplied to easily deploy the Meshnet node on a Kubernetes cluster. There are two files, `meshnet-deployment.yaml` and `meshnet-env.yaml`. In the `meshnet-deployment.yaml`, please make sure the `hostname` is not empty. Without configuring a `hostname`, every restart of the container will show as a new node within the Meshnet. Having a `hostname` configured will make sure the node is remembered/recognized.
-
-NordVPN and Meshnet functionality require permissions to create a tunnel interface within the container. The container will require both capabilities `NET_ADMIN` and `NET_RAW`.
-
-Make sure you have the `meshnet-env.yaml` file configured and run `kubectl apply -f <meshnet_folder> -n <namespace>` to start the container. The node/peer should show up in your Meshnet within a few seconds.
-
-## ARM64
-Next to the default AMD64 platform this container is also built for ARM64. This will allow for easy deployment on Ampere based K8s nodes or VM's in, for example, the Free-Tier Oracle Cloud Infrastructure. At this moment, specific OKE images seem to miss some iptables modules, running `sudo modprobe iptable_filter` on your worker nodes will fix this.
-
-## Synology
-A few users have had some problems with certain Synology devices as these do not come with the correct iptables modules. The upstream project's [Discord](https://discord.gg/v8Bwbnb3xe) has the workaround posted in the support channel.
+These settings are applied directly through the NordVPN client. NordVPN's default permissions may allow file sharing and remote access while denying routing and local-network access; review your account's current settings and configure the peers you need.
 
 ## Credits
-This image is a fork of [MattsTechInfo/Meshnet](https://github.com/MattsTechInfo/Meshnet) by Matts Bos, which in turn was based on the excellent work of https://github.com/bubuntux/nordvpn with their NordVPN client implementation in Docker.
+This project builds on work across several repositories. Thank you to the contributors who created and maintained it:
+
+| Contributor | Repository | Period | Contribution |
+|---|---|---|---|
+| [MattsTechInfo](https://github.com/MattsTechInfo) | [MattsTechInfo/Meshnet](https://github.com/MattsTechInfo/Meshnet) | July 2023 – September 2024 | Original author of the project. |
+| [nmbradley](https://github.com/nmbradley) | [nmbradley/nordvpn-meshnet](https://github.com/nmbradley/nordvpn-meshnet) | July 2026 | Took over the project, modernized the codebase, and added automated builds. |

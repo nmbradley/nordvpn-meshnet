@@ -1,8 +1,8 @@
 FROM ghcr.io/linuxserver/baseimage-ubuntu:noble
-LABEL maintainer="nmbradley"
+LABEL maintainer="r-sf"
 
 # Configure the NordVPN client version to install at build (empty = latest)
-ARG NORDVPN_CLIENT_VERSION=
+ARG NORDVPN_CLIENT_VERSION
 
 # Avoid interactions during build process
 ARG DEBIAN_FRONTEND=noninteractive

@@ -17,7 +17,7 @@ spec:
       hostname: meshnet
       containers:
       - name: meshnet
-        image: ghcr.io/nmbradley/nordvpn-meshnet:latest
+        image: ghcr.io/r-sf/nordvpn-meshnet:latest
         securityContext:
           capabilities:
             add: ["NET_ADMIN","NET_RAW"]
