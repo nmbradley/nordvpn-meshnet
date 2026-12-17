@@ -1,6 +1,6 @@
 # nordvpn-meshnet
 
-[![License](https://img.shields.io/github/license/r-sf/nordvpn-meshnet?style=for-the-badge)](https://github.com/r-sf/nordvpn-meshnet/blob/master/LICENSE)
+[![License](https://img.shields.io/github/license/r-sf/nordvpn-meshnet?style=for-the-badge)](https://github.com/r-sf/nordvpn-meshnet/blob/main/LICENSE)
 ![Build status](https://img.shields.io/github/actions/workflow/status/r-sf/nordvpn-meshnet/docker-image.yml?style=for-the-badge)
 
 > **This is a community project and is not affiliated with or supported by NordVPN.** It runs the official NordVPN client in a container and configures it to join Meshnet.
@@ -39,10 +39,10 @@ Images are checked before publishing:
 The container makes outgoing connections and does not need ports published for typical Meshnet use. Other use cases may need additional network configuration.
 
 ## Quick start
-Example configurations are available for [Docker Compose](https://github.com/r-sf/nordvpn-meshnet/tree/master/examples/docker-compose) and [Kubernetes](https://github.com/r-sf/nordvpn-meshnet/tree/master/examples/kubernetes). Choose a deployment method, download its example files, and configure them for your environment.
+Example configurations are available for [Docker Compose](https://github.com/r-sf/nordvpn-meshnet/tree/main/examples/docker-compose) and [Kubernetes](https://github.com/r-sf/nordvpn-meshnet/tree/main/examples/kubernetes). Choose a deployment method, download its example files, and configure them for your environment.
 
 ### Docker Compose
-1. Download the [Compose file](https://raw.githubusercontent.com/r-sf/nordvpn-meshnet/master/examples/docker-compose/docker-compose.yml) and [environment file](https://raw.githubusercontent.com/r-sf/nordvpn-meshnet/master/examples/docker-compose/.env) to the same directory on your Docker host.
+1. Download the [Compose file](https://raw.githubusercontent.com/r-sf/nordvpn-meshnet/main/examples/docker-compose/docker-compose.yml) and [environment file](https://raw.githubusercontent.com/r-sf/nordvpn-meshnet/main/examples/docker-compose/.env) to the same directory on your Docker host.
 2. Set `NORDVPN_TOKEN` or `NORDVPN_TOKENFILE` in the `.env`.
 3. Keep the `hostname` in `docker-compose.yml` different from `NORDVPN_NICKNAME`; NordVPN rejects a nickname that matches the container hostname.
 4. From the directory containing both files, start the container:
@@ -55,7 +55,7 @@ The example persists `/var/lib/nordvpn` in a named volume. Keep this volume to r
 The example also includes Watchtower to update this container when a new image is published. Remove the Watchtower service if you prefer to update manually.
 
 ### Kubernetes
-Download the [Deployment manifest](https://raw.githubusercontent.com/r-sf/nordvpn-meshnet/master/examples/kubernetes/meshnet-deployment.yaml) and [environment manifest](https://raw.githubusercontent.com/r-sf/nordvpn-meshnet/master/examples/kubernetes/meshnet-env.yaml) to the same directory. Configure `meshnet-env.yaml`, then apply both files from that directory:
+Download the [Deployment manifest](https://raw.githubusercontent.com/r-sf/nordvpn-meshnet/main/examples/kubernetes/meshnet-deployment.yaml) and [environment manifest](https://raw.githubusercontent.com/r-sf/nordvpn-meshnet/main/examples/kubernetes/meshnet-env.yaml) to the same directory. Configure `meshnet-env.yaml`, then apply both files from that directory:
 
 ```bash
 kubectl apply -n <namespace> -f meshnet-env.yaml -f meshnet-deployment.yaml

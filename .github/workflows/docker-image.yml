@@ -7,7 +7,7 @@ on:
       - 'Dockerfile'
       - '.github/workflows/docker-image.yml'
     branches:
-      - 'master'
+      - 'main'
   schedule:
     # Weekly: build only if NordVPN released a new client version
     - cron: '0 6 * * 1'
