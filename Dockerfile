@@ -1,8 +1,8 @@
 FROM ghcr.io/linuxserver/baseimage-ubuntu:noble
-LABEL maintainer="nmbradley"
+LABEL maintainer="r-sf"
 
 # Configure the NordVPN client version to install at build (empty = latest)
-ARG NORDVPN_CLIENT_VERSION=
+ARG NORDVPN_CLIENT_VERSION
 
 # Avoid interactions during build process
 ARG DEBIAN_FRONTEND=noninteractive
@@ -30,4 +30,4 @@ COPY /fs /
 
 # Make sure NordVPN service is running before logging in and launching Meshnet
 ENV S6_CMD_WAIT_FOR_SERVICES=1
-CMD nordvpn_login && meshnet_config && meshnet_watch
+CMD ["/bin/sh", "-c", "nordvpn_login && meshnet_config && meshnet_watch"]

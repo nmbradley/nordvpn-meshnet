@@ -5,9 +5,9 @@ on:
     paths:
       - 'fs/**'
       - 'Dockerfile'
-      - '.github/workflows/docker-image.yml'
+      - '.github/workflows/**'
     branches:
-      - 'master'
+      - 'main'
   schedule:
     # Weekly: build only if NordVPN released a new client version
     - cron: '0 6 * * 1'
@@ -23,6 +23,9 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+
+permissions:
+  contents: read
 
 jobs:
   check:
@@ -55,8 +58,8 @@ jobs:
             [ "$status" = "200" ]
           }
 
-          # Everything except the weekly check and un-forced manual runs
-          # builds unconditionally
+          # Pushes to main and monthly builds are unconditional. Weekly and
+          # manual runs avoid rebuilding a version that is already published.
           BUILD=true
           if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" = "0 6 * * 1" ] && published; then
             BUILD=false
@@ -68,78 +71,38 @@ jobs:
           fi
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
 
-  smoke-test:
-    runs-on: ubuntu-latest
+  validate:
     needs: check
     if: needs.check.outputs.build == 'true'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+    uses: ./.github/workflows/validate.yml
+    with:
+      client_version: ${{ needs.check.outputs.version }}
+    secrets:
+      NORDVPN_TOKEN: ${{ secrets.NORDVPN_TOKEN }}
 
-      - name: Build test image (amd64)
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          load: true
-          tags: smoke-test:local
-          build-args: |
-            NORDVPN_CLIENT_VERSION=${{ needs.check.outputs.version }}
-
-      - name: Login and join Meshnet
-        env:
-          NORDVPN_TOKEN: ${{ secrets.NORDVPN_TOKEN }}
-        run: |
-          set -euo pipefail
-          # Stable hostname: every CI run shows up as this same Meshnet
-          # device instead of registering a new random peer each time
-          docker run -d --name smoke \
-            --hostname github-ci-smoke \
-            --cap-add NET_ADMIN --cap-add NET_RAW \
-            -e NORDVPN_TOKEN \
-            smoke-test:local
-
-          echo "Waiting for login and Meshnet to come up..."
-          for i in $(seq 1 30); do
-            if docker exec smoke nordvpn meshnet peer list >/dev/null 2>&1; then
-              break
-            fi
-            if [ "$(docker inspect -f '{{.State.Running}}' smoke)" != "true" ]; then
-              echo "Container exited prematurely"; docker logs smoke; exit 1
-            fi
-            sleep 5
-          done
-
-          docker exec smoke nordvpn account | grep -q 'Email address' \
-            || { echo 'Login failed'; docker logs smoke; exit 1; }
-          docker exec smoke nordvpn meshnet peer list \
-            || { echo 'Meshnet peer list failed'; docker logs smoke; exit 1; }
-          echo "Smoke test passed: logged in and joined Meshnet."
-
-      - name: Deregister test device
-        if: always()
-        run: docker exec smoke nordvpn logout --persist-token || true
-
-  build-push:
+  publish:
     runs-on: ubuntu-latest
-    needs: [check, smoke-test]
-
+    needs: [check, validate]
+    if: needs.check.outputs.build == 'true'
     permissions:
       contents: read
       packages: write
-
+    env:
+      # Keep the build record artifact for 7 days instead of the repo default
+      DOCKER_BUILD_RECORD_RETENTION_DAYS: 7
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Docker Meta
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
@@ -147,14 +110,14 @@ jobs:
             type=raw,value=latest
 
       - name: Login to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Docker Build and Push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64
