@@ -26,6 +26,8 @@ Images are built for both AMD64 and ARM64.
 Images are checked before publishing:
 | Check | What it verifies |
 |---|---|
+| ShellCheck | Finds common errors in the container's Bash scripts. |
+| Hadolint | Checks Dockerfile quality and best practices. |
 | Image build | The container image builds successfully. |
 | Login smoke test | The client can log in and join Meshnet. |
 | Repeated login smoke test | The client can log in and rejoin Meshnet after logging out. |

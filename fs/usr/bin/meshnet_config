@@ -11,7 +11,7 @@ nordvpn set meshnet on
 
 # Set nickname of this instance on the Meshnet network
 if [[ -n ${NORDVPN_NICKNAME} ]]; then
-  nordvpn meshnet set nickname ${NORDVPN_NICKNAME}
+  nordvpn meshnet set nickname "${NORDVPN_NICKNAME}"
 fi
 
 # Iterate through Meshnet peer permissions

@@ -1,0 +1,19 @@
+name: PR Checks
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/validate.yml
+    secrets:
+      NORDVPN_TOKEN: ${{ secrets.NORDVPN_TOKEN }}
