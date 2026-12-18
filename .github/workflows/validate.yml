@@ -161,11 +161,11 @@ jobs:
           [ -n "${MESHNET_PUBKEY:-}" ] || { echo "No key captured; nothing to remove"; exit 0; }
 
           api=https://api.nordvpn.com/v1/meshnet/machines
-          auth="Authorization: Bearer ${NORDVPN_TOKEN}"
+          auth="Authorization: Bearer token:${NORDVPN_TOKEN}"
 
           code=$(curl -s -o machines.json -w '%{http_code}' -H "$auth" "$api")
           echo "list status: $code"
-          [ "$code" = 200 ] || { echo "Could not list machines"; exit 0; }
+          [ "$code" = 200 ] || { echo "Could not list machines (HTTP $code)"; exit 1; }
 
           matches=$(jq -c --arg k "$MESHNET_PUBKEY" '[.[] | select(.public_key == $k)]' machines.json)
           count=$(echo "$matches" | jq 'length')
@@ -177,4 +177,9 @@ jobs:
 
           echo "Deleting the CI device (1 match for this run's key)"
           id=$(echo "$matches" | jq -r '.[0].identifier')
-          echo "DELETE status: $(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "$auth" "$api/$id")"
+          delete_code=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "$auth" "$api/$id")
+          echo "DELETE status: $delete_code"
+          case "$delete_code" in
+            200|204) ;;
+            *) echo "Could not remove the CI device (HTTP $delete_code)"; exit 1 ;;
+          esac
